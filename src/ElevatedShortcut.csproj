@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>ElevatedShortcut</RootNamespace>
+    <AssemblyName>$(ReleaseName)</AssemblyName>
+    <AssemblyName Condition="'$(SelfContained)' == 'true'">$(ReleaseName)-standalone</AssemblyName>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="MainWindow.xaml" LogicalName="MainWindow.xaml" />
+    <EmbeddedResource Include="..\assets\icon.ico" LogicalName="icon.ico" />
+    <InternalsVisibleTo Include="ElevatedShortcut.Tests" />
+  </ItemGroup>
+</Project>

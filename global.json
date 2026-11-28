@@ -1,0 +1,8 @@
+{
+  "sdk": {
+    "version": "10.0.100",
+    "rollForward": "latestFeature",
+    "allowPrerelease": false,
+    "errorMessage": "ElevatedShortcut requires the .NET 10 x64 SDK. See docs/development.md or install Microsoft.DotNet.SDK.10."
+  }
+}

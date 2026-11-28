@@ -1,0 +1,61 @@
+<Project DefaultTargets="Package">
+  <Import Project="..\Directory.Build.props" />
+  <PropertyGroup>
+    <Root>$(MSBuildThisFileDirectory)..\</Root>
+    <Out>$(Root)artifacts\</Out>
+    <Stage>$(MSBuildThisFileDirectory)obj\publish\$([System.Guid]::NewGuid().ToString('N'))\</Stage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Flavor Include="standalone">
+      <Bundle>true</Bundle>
+      <File>$(ReleaseName)-standalone.exe</File>
+    </Flavor>
+    <Flavor Include="framework">
+      <Bundle>false</Bundle>
+      <File>$(ReleaseName).exe</File>
+    </Flavor>
+  </ItemGroup>
+
+  <Target Name="CheckVersion">
+    <Error Condition="'$(GITHUB_REF_TYPE)' == 'tag' And '$(GITHUB_REF_NAME)' != 'v$(Version)'"
+           Text="The release tag must match v$(Version) in Directory.Build.props." />
+  </Target>
+
+  <Target Name="Publish" DependsOnTargets="CheckVersion" Outputs="%(Flavor.Identity)">
+    <PropertyGroup>
+      <Folder>$(Stage)%(Flavor.Identity)\</Folder>
+      <FileName>%(Flavor.File)</FileName>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(Root)"
+          Command="dotnet publish src\ElevatedShortcut.csproj -c Release -r $(RuntimeIdentifier) --self-contained %(Flavor.Bundle) -o &quot;$(Folder).&quot; -p:Version=$(Version) -p:UseSharedCompilation=false" />
+    <ItemGroup>
+      <Unexpected Include="$(Folder)**\*" Exclude="$(Folder)$(FileName)" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(Folder)$(FileName)') Or '@(Unexpected)' != ''"
+           Text="Expected exactly one published file named $(FileName). Unexpected files: @(Unexpected)" />
+    <Exec WorkingDirectory="$(Folder)" Command="&quot;$(FileName)&quot; --version" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="ReportedVersion" />
+    </Exec>
+    <Error Condition="'@(ReportedVersion)' != '$(Version)'" Text="Unexpected executable version for $(FileName)." />
+    <Exec WorkingDirectory="$(Folder)" Command="&quot;$(FileName)&quot; help" StandardOutputImportance="Low" />
+    <Exec WorkingDirectory="$(Folder)" Command="&quot;$(FileName)&quot; status" StandardOutputImportance="Low" />
+    <OnError ExecuteTargets="CleanStage" />
+  </Target>
+
+  <Target Name="Package" DependsOnTargets="Publish">
+    <Copy SourceFiles="@(Flavor->'$(Stage)%(Identity)\%(File)')" DestinationFolder="$(Out)">
+      <Output TaskParameter="CopiedFiles" ItemName="Published" />
+    </Copy>
+    <GetFileHash Files="@(Published)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="Hashed" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(Out)SHA256SUMS.txt" Lines="@(Hashed->'%(FileHash)  %(Filename)%(Extension)')" Overwrite="true" Encoding="ASCII" />
+    <Message Importance="high" Text="Published @(Published, ', ')" />
+    <OnError ExecuteTargets="CleanStage" />
+  </Target>
+
+  <Target Name="CleanStage" AfterTargets="Package">
+    <RemoveDir Directories="$(Stage)" />
+  </Target>
+</Project>
